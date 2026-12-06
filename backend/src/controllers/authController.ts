@@ -26,10 +26,11 @@ export async function loginAdmin(req: Request, res: Response, next: NextFunction
       { expiresIn: env.jwtExpiresIn as jwt.SignOptions["expiresIn"] }
     );
 
+    const isProd = env.nodeEnv === "production";
     res.cookie(COOKIE_NAME, token, {
       httpOnly: true,
-      secure: env.nodeEnv === "production",
-      sameSite: "lax",
+      secure: isProd,
+      sameSite: isProd ? "none" : "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -48,10 +49,11 @@ export async function loginAdmin(req: Request, res: Response, next: NextFunction
 }
 
 export async function logoutAdmin(_req: Request, res: Response): Promise<void> {
+  const isProd = env.nodeEnv === "production";
   res.clearCookie(COOKIE_NAME, {
     httpOnly: true,
-    secure: env.nodeEnv === "production",
-    sameSite: "lax",
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
   });
   res.json({ success: true, message: "Logged out successfully" });
 }
