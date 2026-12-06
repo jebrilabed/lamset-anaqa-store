@@ -17,8 +17,8 @@ export const categorySchema = z.object({
 });
 
 export const productSchema = z.object({
-  nameAr: z.string().min(2),
-  nameEn: z.string().optional(),
+  nameAr: z.string().optional().default(""),
+  nameEn: z.string().optional().default(""),
   slug: z.string().min(2).optional(),
   sku: z.string().optional(),
   descriptionAr: z.string().optional().default(""),

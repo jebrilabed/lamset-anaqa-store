@@ -152,7 +152,8 @@ export async function createProduct(req: Request, res: Response, next: NextFunct
     const sku = parsed.sku?.trim() || `LA-${Date.now().toString().slice(-6)}`;
     const product = await Product.create({
       ...parsed,
-      nameEn: parsed.nameEn || parsed.nameAr,
+      nameAr: parsed.nameAr || "",
+      nameEn: parsed.nameEn || parsed.nameAr || "",
       merchant: parsed.merchant || null,
       sku,
       slug,

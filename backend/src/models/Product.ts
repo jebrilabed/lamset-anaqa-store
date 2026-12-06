@@ -50,8 +50,8 @@ export interface IProduct extends Document {
 
 const productColorSchema = new Schema<IProductColor>(
   {
-    nameAr: { type: String, required: true, trim: true },
-    nameEn: { type: String, required: true, trim: true },
+    nameAr: { type: String, default: "", trim: true },
+    nameEn: { type: String, default: "", trim: true },
     hex: { type: String, required: true, trim: true },
   },
   { _id: false }
@@ -69,8 +69,8 @@ const productVariantSchema = new Schema<IProductVariant>(
 
 const productSchema = new Schema<IProduct>(
   {
-    nameAr: { type: String, required: true, trim: true },
-    nameEn: { type: String, required: true, trim: true },
+    nameAr: { type: String, default: "", trim: true },
+    nameEn: { type: String, default: "", trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     sku: { type: String, unique: true, uppercase: true, trim: true },
     descriptionAr: { type: String, default: "" },
