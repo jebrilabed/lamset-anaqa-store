@@ -25,7 +25,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
     formatPrice,
   } = useApp();
 
-  const name = language === "ar" ? product.nameAr : product.nameEn;
+  const name = (language === "ar" ? product.nameAr : product.nameEn) || "";
   const isWishlisted = wishlist.includes(product._id);
   const hasSale =
     product.salePrice !== null &&
@@ -77,7 +77,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
         <Link href={`/product/${product.slug}`} className="block w-full h-full">
           <Image
             src={product.images[0]}
-            alt={name}
+            alt={name || "لمسة أناقة"}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
@@ -156,12 +156,14 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
 
       {/* Product Info */}
       <div className="pt-3.5 space-y-1.5">
-        <Link
-          href={`/product/${product.slug}`}
-          className="block text-sm font-medium text-[#1E161E] dark:text-[#F7F3F0] hover:text-plum-700 dark:hover:text-plum-300 transition-colors line-clamp-1"
-        >
-          {name}
-        </Link>
+        {name && (
+          <Link
+            href={`/product/${product.slug}`}
+            className="block text-sm font-medium text-[#1E161E] dark:text-[#F7F3F0] hover:text-plum-700 dark:hover:text-plum-300 transition-colors line-clamp-1"
+          >
+            {name}
+          </Link>
+        )}
 
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm">

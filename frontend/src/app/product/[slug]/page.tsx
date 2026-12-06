@@ -128,17 +128,27 @@ export default function ProductDetailPage() {
   const availableStock = selectedVariant ? selectedVariant.stock : product.totalStock;
 
   const handleAddToCart = () => {
-    if (!selectedSize || !selectedColor) {
+    const needsSize = product.sizes.length > 0;
+    const needsColor = product.colors.length > 0;
+    if ((needsSize && !selectedSize) || (needsColor && !selectedColor)) {
       showToast(t.product.validationSelectSizeColor, "error");
       return;
     }
-    if (!selectedVariant || selectedVariant.stock < quantity) {
+
+    const effSize = needsSize ? selectedSize : "Standard";
+    const effColor = needsColor ? selectedColor : "Default";
+    const matchedVariant = product.variants.find(
+      (v) => v.size === effSize && v.color.toLowerCase() === effColor.toLowerCase()
+    );
+    const maxStock = matchedVariant ? matchedVariant.stock : product.totalStock || 20;
+
+    if (maxStock < quantity) {
       showToast(t.product.outOfStock, "error");
       return;
     }
 
     const colorObj =
-      product.colors.find((c) => c.nameEn.toLowerCase() === selectedColor.toLowerCase()) ||
+      product.colors.find((c) => c.nameEn.toLowerCase() === effColor.toLowerCase()) ||
       product.colors[0];
 
     addToCart({
@@ -149,12 +159,12 @@ export default function ProductDetailPage() {
       image: product.images[0],
       price: product.price,
       salePrice: product.salePrice,
-      size: selectedSize,
-      colorAr: colorObj?.nameAr || selectedColor,
-      colorEn: colorObj?.nameEn || selectedColor,
+      size: effSize,
+      colorAr: colorObj?.nameAr || effColor,
+      colorEn: colorObj?.nameEn || effColor,
       colorHex: colorObj?.hex || "#4B224B",
       quantity,
-      maxStock: selectedVariant.stock,
+      maxStock,
     });
     showToast(t.product.addedToCart);
   };
@@ -328,16 +338,16 @@ export default function ProductDetailPage() {
               </button>
             </div>
 
-            {/* Download Hidden Attachments (Extra Photos & Videos) */}
-            {((product.attachments && product.attachments.length > 0) ||
-              product.images.length > 1) && (
+            {/* Download Main Image + Hidden Attachments (Extra Photos & Videos) */}
+            {(product.images.length > 0 ||
+              (product.attachments && product.attachments.length > 0)) && (
               <button
                 type="button"
                 onClick={() => {
                   const files = [
-                    ...product.images.slice(1).map((url, idx) => ({
+                    ...product.images.map((url, idx) => ({
                       url,
-                      name: `${product.slug}-photo-${idx + 2}.jpg`,
+                      name: `${product.slug}-photo-${idx + 1}.jpg`,
                     })),
                     ...(product.attachments || []).map((a) => ({
                       url: a.url,
@@ -350,7 +360,7 @@ export default function ProductDetailPage() {
               >
                 <Download className="w-4 h-4" />
                 <span>
-                  تحميل المرفقات ({(product.attachments?.length || 0) + Math.max(0, product.images.length - 1)})
+                  تحميل المرفقات ({product.images.length + (product.attachments?.length || 0)})
                 </span>
               </button>
             )}

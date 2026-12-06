@@ -24,27 +24,28 @@ export function AdminProducts() {
   const [newColorHex, setNewColorHex] = useState("#4B224B");
 
   const [form, setForm] = useState({
-    nameAr: "",
     descriptionAr: "",
     category: "",
     merchant: "",
-    price: 0,
+    price: "",
     salePrice: "",
-    images: ["/images/plum-satin-dress.jpg"],
+    images: [] as string[],
     attachments: [] as ProductAttachment[],
-    sizes: ["S", "M", "L"] as string[],
-    colors: [{ nameAr: "بنفسجي ملكي", nameEn: "Aubergine", hex: "#4B224B" }] as ProductColor[],
+    sizes: [] as string[],
+    colors: [] as ProductColor[],
     isFeatured: false,
     isBestSeller: false,
-    isNewArrival: true,
+    isNewArrival: false,
     isPublished: true,
   });
 
   const buildVariants = (sizes: string[], colors: ProductColor[]): ProductVariant[] => {
+    const effectiveSizes = sizes.length > 0 ? sizes : ["Standard"];
+    const effectiveColors = colors.length > 0 ? colors.map((c) => c.nameEn) : ["Default"];
     const list: ProductVariant[] = [];
-    for (const s of sizes) {
-      for (const c of colors) {
-        list.push({ size: s, color: c.nameEn, stock: 20 });
+    for (const s of effectiveSizes) {
+      for (const c of effectiveColors) {
+        list.push({ size: s, color: c, stock: 20 });
       }
     }
     return list;
@@ -72,19 +73,18 @@ export function AdminProducts() {
   const openCreate = () => {
     setEditing(null);
     setForm({
-      nameAr: "",
       descriptionAr: "",
-      category: categories[0]?._id || "",
+      category: "",
       merchant: "",
-      price: 85,
+      price: "",
       salePrice: "",
-      images: ["/images/plum-satin-dress.jpg"],
+      images: [],
       attachments: [],
-      sizes: ["S", "M", "L"],
-      colors: [{ nameAr: "بنفسجي ملكي", nameEn: "Aubergine", hex: "#4B224B" }],
+      sizes: [],
+      colors: [],
       isFeatured: false,
       isBestSeller: false,
-      isNewArrival: true,
+      isNewArrival: false,
       isPublished: true,
     });
     setModalOpen(true);
@@ -92,11 +92,6 @@ export function AdminProducts() {
 
   const openEdit = (p: Product) => {
     setEditing(p);
-    const colors =
-      p.colors && p.colors.length > 0
-        ? p.colors
-        : [{ nameAr: "الأساسي", nameEn: "Default", hex: "#4B224B" }];
-    const sizes = p.sizes && p.sizes.length > 0 ? p.sizes : ["M"];
     const merchantId =
       p.merchant && typeof p.merchant === "object"
         ? p.merchant._id
@@ -104,16 +99,15 @@ export function AdminProducts() {
         ? p.merchant
         : "";
     setForm({
-      nameAr: p.nameAr,
       descriptionAr: p.descriptionAr || "",
-      category: typeof p.category === "string" ? p.category : p.category._id,
+      category: typeof p.category === "string" ? p.category : p.category?._id || "",
       merchant: merchantId,
-      price: p.price,
+      price: String(p.price),
       salePrice: p.salePrice ? String(p.salePrice) : "",
-      images: p.images,
+      images: p.images || [],
       attachments: p.attachments || [],
-      sizes,
-      colors,
+      sizes: p.sizes || [],
+      colors: p.colors || [],
       isFeatured: p.isFeatured,
       isBestSeller: p.isBestSeller,
       isNewArrival: p.isNewArrival,
@@ -154,10 +148,6 @@ export function AdminProducts() {
   };
 
   const removeColor = (nameEn: string) => {
-    if (form.colors.length <= 1) {
-      showToast("يجب أن يحتوي المنتج على لون واحد على الأقل", "error");
-      return;
-    }
     setForm((prev) => ({
       ...prev,
       colors: prev.colors.filter((c) => c.nameEn !== nameEn),
@@ -173,7 +163,7 @@ export function AdminProducts() {
       fd.append("image", file);
       const res = await apiFetch<{ url: string }>("/upload", { method: "POST", body: fd });
       setForm((prev) => ({ ...prev, images: [res.url] }));
-      showToast("تم تحديث الصورة الرئيسية");
+      showToast("تم رفع الصورة الرئيسية");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "فشل رفع الصورة", "error");
     } finally {
@@ -209,20 +199,37 @@ export function AdminProducts() {
     }
   };
 
+  const handleDownloadAll = (images: string[], attachments: ProductAttachment[], prefix: string) => {
+    const files = [
+      ...images.map((url, idx) => ({
+        url,
+        name: `${prefix}-image-${idx + 1}.jpg`,
+      })),
+      ...attachments.map((a) => ({ url: a.url, name: a.name })),
+    ];
+    if (files.length > 0) {
+      downloadAllAttachments(files, prefix);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.sizes.length === 0) {
-      showToast("يرجى اختيار مقاس واحد على الأقل", "error");
+    if (form.images.length === 0) {
+      showToast("يرجى رفع الصورة الرئيسية للمنتج", "error");
       return;
     }
-    if (form.colors.length === 0) {
-      showToast("يرجى إضافة لون واحد على الأقل", "error");
+    if (!form.category) {
+      showToast("يرجى اختيار التصنيف", "error");
+      return;
+    }
+    if (!form.price || Number(form.price) <= 0) {
+      showToast("يرجى إدخال سعر صحيح", "error");
       return;
     }
 
     const payload = {
-      nameAr: form.nameAr,
-      nameEn: form.nameAr,
+      nameAr: "",
+      nameEn: "",
       descriptionAr: form.descriptionAr || "",
       descriptionEn: form.descriptionAr || "",
       category: form.category,
@@ -284,8 +291,8 @@ export function AdminProducts() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[#E8E0E4] dark:border-[#2E2230] text-xs text-[#6E626B]">
-              <th className="p-4 text-start">المنتج</th>
-              <th className="p-4 text-start">التاجر</th>
+              <th className="p-4 text-start">صورة المنتج</th>
+              <th className="p-4 text-start">التصنيف / التاجر</th>
               <th className="p-4 text-start">السعر</th>
               <th className="p-4 text-start">الحالة</th>
               <th className="p-4 text-end">إجراءات</th>
@@ -295,36 +302,59 @@ export function AdminProducts() {
             {products.map((p) => {
               const merchantName =
                 p.merchant && typeof p.merchant === "object" ? p.merchant.name : "—";
+              const categoryName =
+                p.category && typeof p.category === "object" ? p.category.nameAr : "—";
+              const totalFiles = p.images.length + (p.attachments?.length || 0);
               return (
                 <tr
                   key={p._id}
                   className="border-b border-[#E8E0E4]/60 dark:border-[#2E2230]/60 last:border-0"
                 >
-                  <td className="p-4 flex items-center gap-3">
-                    <div className="relative w-10 h-12 bg-[#F6F2EE] shrink-0">
-                      <Image
-                        src={p.images[0]}
-                        alt={p.nameAr}
-                        fill
-                        className="object-cover"
-                        sizes="40px"
-                      />
-                    </div>
-                    <div>
-                      <span className="font-medium block">{p.nameAr}</span>
-                      <div className="flex items-center gap-1 mt-1">
-                        {p.colors?.map((c) => (
-                          <span
-                            key={c.nameEn}
-                            title={c.nameAr}
-                            className="w-2.5 h-2.5 rounded-full border border-black/15"
-                            style={{ backgroundColor: c.hex }}
+                  <td className="p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="relative w-24 h-32 bg-[#F6F2EE] shrink-0 border border-[#E8E0E4] dark:border-[#2E2230]">
+                        {p.images[0] && (
+                          <Image
+                            src={p.images[0]}
+                            alt={p.nameAr || "صورة المنتج"}
+                            fill
+                            className="object-cover"
+                            sizes="96px"
                           />
-                        ))}
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        {p.colors && p.colors.length > 0 && (
+                          <div className="flex items-center gap-1">
+                            {p.colors.map((c) => (
+                              <span
+                                key={c.nameEn}
+                                title={c.nameAr}
+                                className="w-3 h-3 rounded-full border border-black/15"
+                                style={{ backgroundColor: c.hex }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        {p.sizes && p.sizes.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {p.sizes.map((s) => (
+                              <span
+                                key={s}
+                                className="text-[10px] px-1.5 py-0.5 border border-[#E8E0E4] dark:border-[#2E2230]"
+                              >
+                                {s}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </td>
-                  <td className="p-4 text-xs text-[#6E626B] dark:text-[#B3A5B2]">{merchantName}</td>
+                  <td className="p-4 text-xs space-y-1">
+                    <p className="font-medium">{categoryName}</p>
+                    <p className="text-[#6E626B] dark:text-[#B3A5B2]">{merchantName}</p>
+                  </td>
                   <td className="p-4">
                     {p.salePrice ? (
                       <span className="text-plum-700 dark:text-gold-400 font-semibold">
@@ -347,19 +377,12 @@ export function AdminProducts() {
                   </td>
                   <td className="p-4 text-end">
                     <div className="inline-flex items-center gap-2">
-                      {((p.attachments && p.attachments.length > 0) || p.images.length > 1) && (
+                      {totalFiles > 0 && (
                         <button
-                          onClick={() => {
-                            const files = [
-                              ...p.images.slice(1).map((url, idx) => ({
-                                url,
-                                name: `${p.slug}-photo-${idx + 2}.jpg`,
-                              })),
-                              ...(p.attachments || []).map((a) => ({ url: a.url, name: a.name })),
-                            ];
-                            downloadAllAttachments(files, p.slug);
-                          }}
-                          title="تحميل المرفقات"
+                          onClick={() =>
+                            handleDownloadAll(p.images, p.attachments || [], p.slug || "product")
+                          }
+                          title={`تحميل الصورة والمرفقات (${totalFiles})`}
                           className="p-1.5 hover:text-plum-700"
                         >
                           <Download className="w-4 h-4" />
@@ -394,15 +417,45 @@ export function AdminProducts() {
             </div>
 
             <form onSubmit={handleSave} className="space-y-5 text-sm">
+              {/* Single Main Image */}
+              <div>
+                <label className="block text-xs font-semibold mb-1.5">
+                  الصورة الرئيسية * (تظهر للعميل)
+                </label>
+                <div className="flex items-center gap-4">
+                  {form.images[0] && (
+                    <div className="relative w-24 h-32 border border-[#E8E0E4]">
+                      <Image src={form.images[0]} alt="" fill className="object-cover" sizes="96px" />
+                    </div>
+                  )}
+                  <label className="px-4 py-2.5 border border-dashed border-plum-700 text-xs cursor-pointer flex items-center gap-1.5">
+                    <Upload className="w-4 h-4" />
+                    {uploading
+                      ? "جاري الرفع..."
+                      : form.images[0]
+                      ? "تغيير الصورة الرئيسية"
+                      : "رفع الصورة الرئيسية"}
+                    <input type="file" accept="image/*" className="hidden" onChange={handleMainImageUpload} />
+                  </label>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">اسم المنتج *</label>
-                  <input
+                  <label className="block text-xs font-semibold mb-1">التصنيف *</label>
+                  <select
                     required
-                    value={form.nameAr}
-                    onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
                     className="w-full bg-white dark:bg-[#1A131C] border border-[#E8E0E4] dark:border-[#2E2230] px-3 py-2"
-                  />
+                  >
+                    <option value="">اختاري التصنيف...</option>
+                    {categories.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.nameAr}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">
@@ -423,20 +476,21 @@ export function AdminProducts() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold mb-1">السعر (₪) *</label>
                   <input
                     type="number"
                     required
                     min={1}
+                    placeholder="مثال: 120"
                     value={form.price}
-                    onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
+                    onChange={(e) => setForm({ ...form, price: e.target.value })}
                     className="w-full bg-white dark:bg-[#1A131C] border border-[#E8E0E4] dark:border-[#2E2230] px-3 py-2"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">سعر التخفيض (₪)</label>
+                  <label className="block text-xs font-semibold mb-1">سعر التخفيض (₪ اختياري)</label>
                   <input
                     type="number"
                     min={1}
@@ -444,20 +498,6 @@ export function AdminProducts() {
                     onChange={(e) => setForm({ ...form, salePrice: e.target.value })}
                     className="w-full bg-white dark:bg-[#1A131C] border border-[#E8E0E4] dark:border-[#2E2230] px-3 py-2"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">التصنيف *</label>
-                  <select
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full bg-white dark:bg-[#1A131C] border border-[#E8E0E4] dark:border-[#2E2230] px-3 py-2"
-                  >
-                    {categories.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.nameAr}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
 
@@ -473,7 +513,7 @@ export function AdminProducts() {
 
               {/* Dynamic Sizes Manager */}
               <div className="p-4 bg-[#F6F2EE]/70 dark:bg-[#1A131C] border border-[#E8E0E4] dark:border-[#2E2230] space-y-3">
-                <label className="block text-xs font-semibold">الأحجام المتوفرة (المقاسات)</label>
+                <label className="block text-xs font-semibold">الأحجام المتوفرة (اختياري)</label>
                 <div className="flex flex-wrap gap-2">
                   {Array.from(new Set([...PRESET_SIZES, ...form.sizes])).map((s) => {
                     const active = form.sizes.includes(s);
@@ -513,28 +553,30 @@ export function AdminProducts() {
 
               {/* Dynamic Colors Manager */}
               <div className="p-4 bg-[#F6F2EE]/70 dark:bg-[#1A131C] border border-[#E8E0E4] dark:border-[#2E2230] space-y-3">
-                <label className="block text-xs font-semibold">الألوان المتوفرة</label>
-                <div className="flex flex-wrap gap-2">
-                  {form.colors.map((c) => (
-                    <div
-                      key={c.nameEn}
-                      className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-[#110C12] border border-[#E8E0E4] dark:border-[#2E2230] text-xs"
-                    >
-                      <span
-                        className="w-3.5 h-3.5 rounded-full border border-black/20"
-                        style={{ backgroundColor: c.hex }}
-                      />
-                      <span>{c.nameAr}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeColor(c.nameEn)}
-                        className="text-[#6E626B] hover:text-red-600"
+                <label className="block text-xs font-semibold">الألوان المتوفرة (اختياري)</label>
+                {form.colors.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {form.colors.map((c) => (
+                      <div
+                        key={c.nameEn}
+                        className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-[#110C12] border border-[#E8E0E4] dark:border-[#2E2230] text-xs"
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-black/20"
+                          style={{ backgroundColor: c.hex }}
+                        />
+                        <span>{c.nameAr}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeColor(c.nameEn)}
+                          className="text-[#6E626B] hover:text-red-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 items-center">
                   <input
@@ -565,39 +607,20 @@ export function AdminProducts() {
                 </div>
               </div>
 
-              {/* Single Main Image */}
-              <div>
-                <label className="block text-xs font-semibold mb-1.5">
-                  الصورة الرئيسية (تظهر للعميل)
-                </label>
-                <div className="flex items-center gap-3">
-                  <div className="relative w-16 h-20 border border-[#E8E0E4]">
-                    <Image src={form.images[0]} alt="" fill className="object-cover" sizes="64px" />
-                  </div>
-                  <label className="px-3 py-2 border border-dashed border-plum-700 text-xs cursor-pointer flex items-center gap-1.5">
-                    <Upload className="w-3.5 h-3.5" />
-                    {uploading ? "جاري الرفع..." : "تغيير الصورة الرئيسية"}
-                    <input type="file" accept="image/*" className="hidden" onChange={handleMainImageUpload} />
-                  </label>
-                </div>
-              </div>
-
               {/* Hidden Attachments (Images or Videos - Download Only) */}
               <div className="p-4 bg-[#F6F2EE]/70 dark:bg-[#1A131C] border border-[#E8E0E4] dark:border-[#2E2230] space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <label className="block text-xs font-semibold">
-                      المرفقات (صور وفيديوهات للتحميل فقط — لا تظهر للعرض)
-                    </label>
-                  </div>
-                  {form.attachments.length > 0 && (
+                  <label className="block text-xs font-semibold">
+                    المرفقات (صور وفيديوهات للتحميل فقط — لا تظهر للعرض)
+                  </label>
+                  {(form.images.length > 0 || form.attachments.length > 0) && (
                     <button
                       type="button"
-                      onClick={() => downloadAllAttachments(form.attachments, form.nameAr || "product")}
+                      onClick={() => handleDownloadAll(form.images, form.attachments, "product")}
                       className="px-3 py-1.5 border border-plum-700 text-plum-700 dark:text-plum-300 text-xs flex items-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      تحميل الكل ({form.attachments.length})
+                      تحميل الكل ({form.images.length + form.attachments.length})
                     </button>
                   )}
                 </div>
