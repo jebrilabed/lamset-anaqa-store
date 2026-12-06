@@ -8,6 +8,12 @@ export async function apiFetch<T>(
   if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  if (typeof window !== "undefined" && !headers.has("Authorization")) {
+    const token = sessionStorage.getItem("lamset_admin_token");
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+  }
 
   const res = await fetch(`${API_URL}${path}`, {
     ...options,

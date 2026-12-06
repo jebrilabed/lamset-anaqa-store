@@ -57,12 +57,18 @@ export default function AdminDashboardPage() {
         loadAnalytics();
       })
       .catch(() => {
+        if (typeof window !== "undefined") {
+          sessionStorage.removeItem("lamset_admin_token");
+        }
         router.push("/admin/login");
       });
   }, [router, loadAnalytics]);
 
   const handleLogout = async () => {
     await apiFetch("/auth/logout", { method: "POST" }).catch(() => {});
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("lamset_admin_token");
+    }
     router.push("/admin/login");
   };
 

@@ -36,6 +36,7 @@ export async function loginAdmin(req: Request, res: Response, next: NextFunction
 
     res.json({
       success: true,
+      token,
       admin: {
         id: admin._id,
         name: admin.name,

@@ -19,10 +19,13 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await apiFetch("/auth/login", {
+      const res = await apiFetch<{ token?: string }>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
+      if (res.token && typeof window !== "undefined") {
+        sessionStorage.setItem("lamset_admin_token", res.token);
+      }
       router.push("/admin");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Login failed", "error");
